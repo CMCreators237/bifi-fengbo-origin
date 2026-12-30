@@ -1,0 +1,48 @@
+name: bifi-onboard-kill
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "run id"
+        required: false
+        default: "bifi-20261230-1145"
+      duration_sec:
+        description: "duration seconds"
+        required: false
+        default: "3600"
+      concurrency:
+        description: "per shard concurrency"
+        required: false
+        default: "200"
+permissions:
+  contents: read
+concurrency:
+  group: bifi-onboard-kill
+  cancel-in-progress: false
+jobs:
+  onboard:
+    name: onboard-shard-${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        shard: [0, 1]
+    env:
+      RUN_ID: ${{ inputs.run_id }}
+      DURATION_MS: ${{ format('{0}000', inputs.duration_sec) }}
+      CONCURRENCY: ${{ inputs.concurrency }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: New-user onboarding flood
+        run: node scripts/onboard.mjs --shard ${{ matrix.shard }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: onboard-shard-${{ matrix.shard }}
+          path: result.json
+          retention-days: 1
